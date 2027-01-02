@@ -1,0 +1,220 @@
+CURRENT RELEASE: Firebase is enabled and preconfigured for casador-decors-erp,
+company ID casador. Read FIREBASE_SETUP.txt before signing in or deploying.
+Use the local backup utility for data previously saved in local mode.
+
+CASADOR DECORS — SEPARATE QUOTATION AND WORKSHOP WORKSPACES
+==========================================================
+
+THIS VERSION
+The supplied Quotation Maker, Master Data, original pricing and workflow are
+preserved. The factory interface is now separated from the quotation interface.
+The workshop portal has a supervisor dashboard OR a scan-only worker screen,
+depending on the user's active Firebase membership role. Worker accounts no
+longer download or browse the work order register. The original sales app and
+its Excel-derived data are not present in the workshop hosting folder.
+
+OPEN THE APP ON YOUR OFFICE COMPUTER
+------------------------------------
+1. Extract all files. Run START_CASADOR.bat (requires Python 3 with py or
+   python in PATH). The launcher opens:
+   http://127.0.0.1:8000/portals.html
+2. QUOTATION WORKSPACE: open index.html from the launcher. This is for office
+   sales/admin staff only. The sidebar has Dashboard, Quotation Maker,
+   Quotation Register, Customer Master, Master Data and Settings only.
+3. ORDER TO INSTALLATION: open workshop/ from the launcher. The supervisor
+   interface has the five production stages and a barcode scanner. It does
+   not show the quotation register, master rates, GST or commercial prices.
+4. Click "Try the worker screen with a sample job" on the office launcher,
+   or append ?preview=worker to the workshop URL. This is
+   a fictional job, with a functioning local start/complete/QC workflow.
+   The demo never reads or changes real quotation or workshop records.
+5. On the office computer, use the same browser and localhost port as the
+   previous version to export existing browser data with local-backup.html.
+   Do not run the app directly from file://.
+
+LOCAL MODE IS FOR TESTING ONLY.
+The earlier local-demo firebase-config.js used enabled: false. This release uses enabled: true. Local sales and local
+supervisor windows use the same browser storage/origin. Local storage does
+not enforce access control and is not shared between phones/computers.
+Do NOT give this local office app to staff or use it for real worker access.
+Use the secured Firebase mode for actual production.
+
+HOW TO ISSUE AND TRACK A WORK ORDER
+-----------------------------------
+1. In Quotation Workspace > Quotation Register, use "Send to factory / labels"
+   next to a customer-approved quotation. Review polish choices and quantities,
+   enter your name, confirm the customer approval, and issue the order.
+2. The quotation is marked CONFIRMED and frozen against further edits/deletion.
+   Duplicate it for a separate revision. Each SET creates one frame and one
+   shutter label per set. FRAME and DOOR/SHUTTER create one piece per quantity.
+3. The confirmation dialog offers workshop label printing. The printed cards
+   contain work order/piece barcode, physical name, dimensions, material,
+   polishing and frame sheet reference. They do NOT show customer name,
+   site address, quotation prices or a separate quotation number.
+   The order-level barcode is for supervisors only. Staff scan piece labels.
+4. On the supervisor's separate workshop portal, open Work order tracking.
+   Record call confirmation, Track A procurement/timber/raw PO, Track B manual
+   measurement/digital measure/frame sheet/label printing/outsource decision
+   and outsource PO if required. Complete both tracks before handover.
+5. In Firebase mode, after handover open the work order detail and select
+   "Assign all pieces" or "Assign workers" alongside a specific component.
+   Select one or more active worker accounts (maximum 12 per piece). Save.
+   Assignment creates a minimal physical job card. It has no quotation/customer
+   record, prices, site address, order register, other pieces or free-text
+   quotation description. Worker access can be revoked by unchecking all
+   selected accounts and saving; the recorded progress is preserved.
+6. Worker opens the HTTPS workshop URL on phone, signs in individually, and
+   sees only the worker terminal. Scan the exact physical Code 128 barcode
+   or enter the printed code. An unassigned or non-existent barcode is denied.
+   The worker cannot list job cards or view the full work order.
+7. Record Start, then Complete for each eligible stage. Frame and shutter
+   routes differ; polishing is optional. Failed QC returns to a selected
+   earlier eligible stage. Worker stage updates include the account UID,
+   staff label, time, notes and quality outcome.
+8. The supervisor portal uses the same job-card progress, combining it with
+   the private work order history. A supervisor may also record a physical
+   manufacturing step. Concurrent changes use Firestore transactions and
+   document revisions; stale forms must be reopened.
+9. Dispatch is available only after every physical component passes QC.
+   Record dispatch/challan, invoice reference, generated invoice report,
+   installer/scope, supervisor AND engineer sign-off, settlement and completion.
+10. When a job is dispatched, supervisor can revoke existing worker access.
+    It is good practice to remove assignments when workers no longer need them.
+    An already displayed card can remain visible until cleared/re-scanned;
+    subsequent server reads and updates are subject to current permissions.
+
+FIREBASE — FIRST COMPANY SETUP (REQUIRED FOR REAL PRIVACY)
+---------------------------------------------------------
+Use a test project first. Do not create real customer orders until the company
+has completed the access and mobile test checklist below.
+
+A. Firebase Console
+1. Create or choose the company's Firebase project. Enable Email/Password
+   Authentication. Create Cloud Firestore and register a Web app.
+2. Create separate Firebase Authentication accounts for each office staff
+   member, supervisor and worker. Do not share passwords. Copy each UID.
+3. Deploy the included firestore.rules (Firestore Database > Rules).
+   Review and merge any unrelated collection rules you already require.
+   The previous unrestricted company-order worker rule must be removed.
+4. In Firestore, create companies/{companyId}/members/{staffUid}.
+   Example companyId: casador
+   Document ID is the exact Authentication UID, not the email address.
+   Fields:
+     active  (Boolean) true
+     role    (String) admin / sales / supervisor / worker (operator is equivalent)
+     name    (String) Staff display name
+   Optional email (String) for supervisor's assignment selector.
+   The administrator provisions members in Firebase Console; worker accounts
+   cannot list membership records or assign themselves.
+5. FOR EACH OFFICE ADMIN OR SALES ACCOUNT, also create:
+     users/{sameStaffUid}/access/profile
+   Field:
+     companyId (String) casador
+   This office profile preserves existing private user quotation paths while
+   restricting them to active sales/admin accounts. No profile is needed for
+   supervisor-only or worker accounts. Do not give workers an office role.
+
+B. Configuration
+1. BOTH firebase-config.js files are already configured:
+   - main folder/firebase-config.js
+   - workshop/firebase-config.js
+   enabled: true, workshopCompanyId: 'casador', project: casador-decors-erp.
+   No manual configuration edits required for this project.
+2. Run the main quotation application privately on the office computer.
+   Sign in with the provisioned sales/admin account. Each office account
+   retains its own private quotation and master workspace. A shared company
+   workshop receives the work orders; no commercial prices are copied to
+   work order or worker job card documents.
+3. HOST ONLY THE workshop/ FOLDER on Firebase Hosting or your company's
+   authenticated HTTPS site. Use it as the hosting public directory.
+   DO NOT publish the whole ZIP, main app, excel-data.json, import scripts,
+   portal launcher, or historical sales data. They contain company secrets.
+   The workshop folder contains no Excel data, quotation engine or office UI.
+   Workers and supervisors can use the same website; the sign-in role selects
+   the screen. Sharing the worker website URL alone grants no data access.
+   The legacy mobile-scanner/ folder is a local compatibility redirect only.
+   Replace any earlier publicly hosted scanner with the new workshop folder;
+   do not keep the old unrestricted listing interface deployed.
+4. Sign in to the workshop with an admin or supervisor account. Test assignment
+   of a piece to a worker UID. Open the same hosted URL on a phone, sign in
+   as that worker, allow camera permission, and scan the assigned label.
+5. To remove staff access, set active=false on their membership document;
+   optionally disable their authentication account. To revoke only a job,
+   unassign them from the specific job card using the supervisor interface.
+
+ROLE PERMISSIONS
+----------------
+Admin: quotation workspace and supervisor workspace; full company work orders.
+Sales: private quotation workspace; issue own work orders, retrieve own order
+       labels; cannot use supervisor tracking or worker terminal.
+Supervisor: workshop order register, stage entry, worker assignments, printing,
+            tracking and reports. No quotation data.
+Worker/operator: get exact assigned job-card document only; cannot list orders,
+                 list job cards, see quotation/master/customer records, assign
+                 themselves, edit specifications, skip stages, create or delete
+                 cards, or access another worker's unassigned barcode.
+Firestore enforces role and assigned UID access, not just the visible navbar.
+A worker can perform any currently eligible manufacturing stage on an assigned
+piece. Separate station-by-station permissions are not implemented here.
+
+ACCESS TEST CHECKLIST — BEFORE PRODUCTION
+----------------------------------------
+[ ] Sign in with office account; see only office screens.
+[ ] Sign in with supervisor account; see the separate workshop and full orders.
+[ ] Sign in with worker A; see only scanner; no registers, list/search, or rates.
+[ ] Assign piece A to worker A. Scan it: only manufacturing information appears.
+[ ] Scan piece B assigned to worker B: denied. Scan order barcode: denied.
+[ ] Using Firestore client as worker A: direct get and query of orders, query
+    of jobCards, and quotation data must be permission-denied. Direct get of
+    assigned jobCard must succeed; direct get of unassigned card must fail.
+[ ] Try editing assignedUids, price/specification, index skipping, or order data
+    as worker; rules must deny. Legitimate start/complete must succeed.
+[ ] Scan one piece on two phones and confirm stale stage update protection.
+[ ] Check worker progress appears in supervisor's order details and history.
+[ ] Revoke assignment and confirm worker cannot read or update the card.
+[ ] Disable worker membership and confirm their access is denied.
+[ ] Print labels, test mobile camera focus and manual code fallback.
+[ ] Only all-QC-passed orders can progress to dispatch; test failure/rework.
+[ ] Check actual dimensions against frame sheet; verify company workflow.
+[ ] Back up existing data, review permissions, and obtain supervisor approval.
+
+EXISTING DATA
+-------------
+This version does not delete or rewrite previous quotation files or browser data.
+Local mode uses the same browser storage keys at the same origin. Existing
+Firebase company work orders under companies/{companyId}/orders are preserved;
+assign cards after handover to enable worker access. Existing quote/private
+master paths are preserved with the new office profile restriction.
+If an earlier app used the old per-user /users/{uid}/workshopOrders collection
+instead of shared company orders, those records are not automatically migrated
+and the new rules deny client access to that old path. An administrator should
+back them up and migrate them via Admin SDK if needed. Do not weaken the rules.
+Local browser records are not automatically uploaded to shared Firebase.
+
+NOTES / LIMITATIONS
+-------------------
+* Maximum 150 physical components per work order; review quantities as whole
+  pieces. Quotation specs/pricing remain from the existing source and costing
+  behavior. Frame sheet references are recorded; no new cutting list is created.
+* PO, invoice and settlement references are recorded, not full generation or
+  payment processing. Supervisor/admin stage validation is client-side;
+  worker job-progress rules restrict revision, allowed fields and transitions.
+* History is recorded and tied to a signed-in UID but is not a tamper-proof
+  compliance audit against a trusted administrator. Worker document contains
+  the assigned component's progress/history; no other order is sent.
+* Physical camera scanning needs secure HTTPS or localhost and permission.
+  Native Code 128 and scanline fallback are included; manual entry works too.
+* Unit and simulated UI/SDK tests passed. No working browser binary or live
+  Firebase project was available for actual visual/camera or rules-emulator
+  testing in this environment. Deploy and test in a test project first.
+
+FILES
+-----
+portals.html: private office launcher.
+index.html: quotation workspace only.
+workshop/index.html: independent role-based supervisor / worker portal.
+workshop/?preview=worker: fictional worker UI preview.
+workshop/worker-ui.mjs: scan-only UI.
+job-access.mjs: privacy-minimal component card, assignment, stage projection.
+firestore.rules: server-side data access and worker transition restrictions.
+test-access.mjs, test-worker-ui.mjs: privacy and UI/SDK simulations.
