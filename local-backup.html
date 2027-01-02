@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CASADOR DECORS | Local backup</title><link rel="stylesheet" href="styles.css"></head>
+<body><main class="login-screen"><section class="login-box"><div class="brand-symbol">C</div><h1>Local data backup</h1><p>CASADOR DECORS · Private office computer</p><p>Download any quotation changes and work orders saved in this browser before switching to Firebase. Nothing is deleted or uploaded.</p><p id="status" class="notice" role="status"></p><button class="btn btn-primary full" id="download">Download backup JSON</button><a class="btn btn-light full" href="portals.html">Return to workspaces</a><small>Keep the resulting file private. Existing local records need a reviewed migration to Firebase.</small></section></main>
+<script type="module">
+const s=document.getElementById('status'),b=document.getElementById('download');
+const keys=['casador-quotation-v2-overrides','casador-workshop-orders-v1'];
+let data;
+if(!['localhost','127.0.0.1','[::1]'].includes(location.hostname)){b.disabled=true;s.textContent='Open the backup utility on the private local office server only.';}
+else try{
+ data=Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)]));
+ const found=keys.filter(k=>data[k]!==null).length;
+ s.textContent=found?found+' of '+keys.length+' local storage records found. Download a private backup.':'No saved records found on this browser origin. Try your original browser, address and port.';
+ b.disabled=!found;
+}catch(e){b.disabled=true;s.textContent='Could not read browser storage: '+e.message}
+b.onclick=()=>{if(!data||b.disabled)return;const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,origin:location.origin,exportedAt:new Date().toISOString(),localStorage:data},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='casador-local-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);s.textContent='Backup download requested. Verify the JSON file in your Downloads folder before continuing.'};
+</script></body></html>

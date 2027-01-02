@@ -1,0 +1,157 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function member(company) {
+      return request.auth != null &&
+        exists(/databases/$(database)/documents/companies/$(company)/members/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/companies/$(company)/members/$(request.auth.uid)).data.active == true;
+    }
+    function role(company, roles) {
+      return member(company) &&
+        get(/databases/$(database)/documents/companies/$(company)/members/$(request.auth.uid)).data.role in roles;
+    }
+    function manager(company) { return role(company, ['admin','supervisor']); }
+    function sales(company) { return role(company, ['admin','sales']); }
+    function worker(company) { return role(company, ['operator','worker']); }
+    // Preserve existing sales data paths, but require a console-provisioned
+    // company profile and an active sales/admin membership to access them.
+    function quoteAccess(uid) {
+      return request.auth != null && request.auth.uid == uid &&
+        exists(/databases/$(database)/documents/users/$(uid)/access/profile) &&
+        sales(get(/databases/$(database)/documents/users/$(uid)/access/profile).data.companyId);
+    }
+    function initialOrder(id) {
+      return request.resource.data.id == id && request.resource.data.code == id &&
+        request.resource.data.version == 1 && request.resource.data.sourceWorkspace == request.auth.uid;
+    }
+    function validUpdate() {
+      return request.resource.data.id == resource.data.id &&
+        request.resource.data.code == resource.data.code &&
+        request.resource.data.quotationId == resource.data.quotationId &&
+        request.resource.data.sourceWorkspace == resource.data.sourceWorkspace &&
+        request.resource.data.version == resource.data.version + 1;
+    }
+    function assigned(company) {
+      return worker(company) && request.auth.uid in resource.data.assignedUids;
+    }
+    // A worker may read only an assigned component's technical snapshot.
+    // Nested maps permit only fixed physical measurement fields (never prices).
+    function physicalNumber(v) {
+      return (v is int || v is float) && v >= 0 && v <= 1000000;
+    }
+    function cubicMember(m) {
+      return m is map &&
+        m.keys().hasOnly(['label','lengthFt','widthIn','depthIn','nos','cft']) &&
+        m.keys().hasAll(['label','lengthFt','widthIn','depthIn','nos','cft']) &&
+        m.label in ['Verticals','Top Sill','Threshold','Window 1 verticals','Window 1 horizontals','Window 2 verticals','Window 2 horizontals'] &&
+        physicalNumber(m.lengthFt) && m.lengthFt > 0 &&
+        physicalNumber(m.widthIn) && m.widthIn > 0 &&
+        physicalNumber(m.depthIn) && m.depthIn > 0 &&
+        m.nos is int && m.nos >= 1 && m.nos <= 2 &&
+        physicalNumber(m.cft) && m.cft > 0;
+    }
+    function frameCubicValid(b) {
+      return b is map &&
+        b.keys().hasOnly(['members','rawCft','wasteRate','wasteCft','totalCft']) &&
+        b.keys().hasAll(['members','rawCft','wasteRate','wasteCft','totalCft']) &&
+        physicalNumber(b.rawCft) && b.rawCft > 0 &&
+        physicalNumber(b.wasteRate) &&
+        physicalNumber(b.wasteCft) &&
+        physicalNumber(b.totalCft) && b.totalCft > 0 &&
+        b.members is list && b.members.size() >= 2 && b.members.size() <= 7 &&
+        cubicMember(b.members[0]) && cubicMember(b.members[1]) &&
+        (b.members.size() < 3 || cubicMember(b.members[2])) &&
+        (b.members.size() < 4 || cubicMember(b.members[3])) &&
+        (b.members.size() < 5 || cubicMember(b.members[4])) &&
+        (b.members.size() < 6 || cubicMember(b.members[5])) &&
+        (b.members.size() < 7 || cubicMember(b.members[6]));
+    }
+    function jobFields() {
+      return request.resource.data.keys().hasOnly(['code','orderId','name','kind','opening','shutter','specification','polish','frameCubic','frameSheet','steps','index','started','assignedUids','version','history']) &&
+        request.resource.data.assignedUids is list &&
+        request.resource.data.assignedUids.size() <= 12 &&
+        (!('frameCubic' in request.resource.data) ||
+          (request.resource.data.kind == 'FRAME' && frameCubicValid(request.resource.data.frameCubic)));
+    }
+    function validJobAssignment(code) {
+      return jobFields() && request.resource.data.code == code &&
+        request.resource.data.orderId is string &&
+        request.resource.data.steps is list &&
+        request.resource.data.index is int && request.resource.data.index >= 0 &&
+        request.resource.data.index <= request.resource.data.steps.size() &&
+        request.resource.data.started is bool && request.resource.data.history is list;
+    }
+    function validProgress(code) {
+      let a = resource.data;
+      let b = request.resource.data;
+      let ev = b.history[b.history.size()-1];
+      return b.diff(a).affectedKeys().hasOnly(['version','index','started','history']) &&
+        b.version == a.version + 1 && b.index is int && b.index >= 0 &&
+        b.history is list && b.history.size() == a.history.size()+1 &&
+        b.history.size() <= 550 && b.history.hasAll(a.history) &&
+        ev.authUid == request.auth.uid && ev.component == code &&
+        ev.revision == b.version && ev.notes is string && ev.notes.size() <= 250 &&
+        ev.actor is string && ev.actor.size() <= 80 &&
+        a.index < a.steps.size() && ev.stage == a.steps[a.index] &&
+        (
+          (!a.started && b.started == true && b.index == a.index && ev.action == 'STARTED')
+          ||
+          (a.started && b.started == false &&
+            (
+              (b.index == a.index + 1 &&
+                ((a.steps[a.index] == 'qc' && ev.action == 'PASSED') ||
+                 (a.steps[a.index] != 'qc' && ev.action == 'COMPLETED')))
+              ||
+              (a.steps[a.index] == 'qc' && b.index < a.index &&
+                ev.action == 'FAILED / REWORK' && ev.notes.size() > 0 &&
+                ev.rework == a.steps[b.index])
+            )
+          )
+        );
+    }
+    match /users/{uid}/access/profile {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+    match /users/{uid}/quoteMakerData/{collectionName}/entries/{entryId} {
+      allow read, write: if quoteAccess(uid) &&
+        collectionName in ['masters','customers','quotes','settings','counters'];
+    }
+    // Legacy per-user workshop data is not exposed. If used previously,
+    // a company administrator must migrate it via the Firebase Admin SDK.
+    match /companies/{company}/members/{userId} {
+      allow get: if (request.auth != null && request.auth.uid == userId) || manager(company);
+      allow list: if manager(company);
+      allow write: if false;
+    }
+    match /companies/{company}/orders/{orderId} {
+      // A first-time issuance transaction must be able to read a missing
+      // document. Existing orders still require ownership or management.
+      allow get: if manager(company) ||
+        (sales(company) && (!exists(/databases/$(database)/documents/companies/$(company)/orders/$(orderId)) ||
+          resource.data.sourceWorkspace == request.auth.uid));
+      allow list: if manager(company) ||
+        (sales(company) && resource.data.sourceWorkspace == request.auth.uid);
+      allow create: if sales(company) && initialOrder(orderId);
+      allow update: if manager(company) && validUpdate();
+      allow delete: if false;
+    }
+    match /companies/{company}/jobCards/{code} {
+      // An operator cannot list cards even if every card is assigned.
+      // A direct GET reveals only the sanitized, explicitly assigned job.
+      allow get: if manager(company) || assigned(company);
+      allow list: if manager(company);
+      allow create: if manager(company) && validJobAssignment(code) &&
+        request.resource.data.version == 1 &&
+        request.resource.data.history.size() == 0;
+      allow update: if
+        (manager(company) && validJobAssignment(code) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignedUids','version']) &&
+          request.resource.data.version == resource.data.version+1)
+        ||
+        ((manager(company) || assigned(company)) && validProgress(code));
+      allow delete: if false;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

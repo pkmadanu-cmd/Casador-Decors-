@@ -1,0 +1,43 @@
+CASADOR DECORS — QUOTATION MAKER UPDATE
+=======================================
+Based on Firebase Login Fixed release; keep the existing Firebase project,
+rules, accounts, Master Data and quotation/workshop separation.
+
+1. Open Quotation Workspace > Quotation Maker > Quotation items.
+2. Enter frame/opening measurements and Frame specifications.
+   Frame cubic calculation appears underneath the frame specifications.
+   L is commercial timber length in feet; W and D are stock section
+   dimensions in inches; Nos. is member count per frame; Qty is cubic feet.
+   Verticals, Top Sill, Threshold (if selected) and any window members show.
+   Volume, configured wastage and Total C.ft. use the existing engine.
+   The table displays 2 decimals; the engine retains 4-decimal totals.
+   Example: 2100 × 1050 MM, 118 × 68 MM section, WITH THRESHOLD, 5% waste:
+   verticals 7.25 × 5 × 3 × 2 = 1.51 C.ft
+   top sill 3.75 × 5 × 3 × 1 = 0.39 C.ft
+   threshold 3.75 × 5 × 3 × 1 = 0.39 C.ft
+   raw 2.29; wastage 0.11; total 2.41 C.ft.
+3. Door / shutter specifications shows suggested height, width, area and R.ft.
+   For SET the suggestion is derived from frame/rebate; for DOOR/SHUTTER
+   it uses the opening/reference dimensions. Choose Enter actual shutter size
+   to enter positive measured door height and width in MM, CM, INCH or FEET.
+   The actual shutter size drives door core, finishing, lipping, leaf count,
+   laminates and other area/length-based charges. It does not change the frame.
+   Check and approve the size. Switch back to Auto to use the suggestion.
+4. The entered/calculated shutter size is saved, shown in item review and
+   quotation print; the saved frame table is available from item Details.
+   New work orders carry shutter size separately on the DOOR component
+   and worker job card. Existing issued orders are not changed.
+5. Old imported quotations retain their saved calculation and prices.
+   No existing database data is migrated or rewritten by this update.
+
+INSTALL: Back up existing files/data first. Extract this ZIP to a new folder,
+use START_CASADOR.bat and open Quotation Workspace. For the supervisor view,
+deploy ONLY workshop/ to the existing workshop hosting when ready. Do not
+upload the full ZIP or private Excel-derived office reference data publicly.
+No Firebase rule, project configuration or credential changes are required
+for these fields; the shutter field already exists in the worker job schema.
+
+TESTING: All included Node tests passed, including test-door-size-cubic.mjs
+and test-quotation-size-ui.mjs (DOM-light form interaction).
+Full browser launch was unavailable in the test environment and live
+Firebase login/sync and real-device testing must be checked by the company.

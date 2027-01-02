@@ -1,0 +1,32 @@
+CASADOR DECORS — DESCRIPTION & SPECIFICATION SIZE UPDATE
+=======================================================
+The Description & specification field now displays the current dimensions
+in a read-only block immediately above the editable specifications.
+The Added quotation items table, Final quotation review, customer quotation
+preview and print / Save PDF show dimensions ONLY in the left Door name &
+size column, with Description & specification showing the original
+specification text only. The new/edit quotation item entry form retains
+the live dimension readout in Description & specification.
+
+SET: Frame / opening size AND door / shutter size (height x width).
+FRAME: Frame / opening size only. No false shutter measurement.
+DOOR/SHUTTER: Opening / reference size AND door / shutter size.
+The opening retains entered units; the shutter uses the actual approved
+millimetre dimensions (auto or manually entered). Dimensions update when
+the source inputs change. Invalid dimensions are not displayed as valid.
+
+Custom descriptions remain editable and unmodified. The dimension block is
+generated separately from the saved structured fields so it is not lost
+when a custom description is entered or the description is regenerated.
+Historical quotations use their saved geometry; missing sizes are reported
+as Not recorded. No historical prices or calculations are changed.
+
+This release retains the previous workshop frame cubic, wastage, total
+C.ft., barcode and worker-access features. No Firebase rules or workshop
+portal changes were made in this particular update. If the preceding
+workshop timber release was not deployed yet, follow the rules and
+hosting instructions in UPDATE_WORKSHOP_TIMBER_README.txt.
+
+12 local Node test scripts passed, including simulated form, item table,
+saved quotation and print HTML; tests cover all imported Excel items.
+Live Firebase/actual browser printing was not tested.
